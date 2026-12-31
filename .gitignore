@@ -1,0 +1,14 @@
+# Arduino IDE
+*.ino.*
+*.elf
+*.hex
+*.bin
+*.eep
+*.map
+*.o
+*.d
+*.log
+.vscode/
+*.vs/
+build/
+*.tmp

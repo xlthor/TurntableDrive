@@ -14,8 +14,8 @@
 #define EN_PIN 2          // Enable - PURPLE
 #define DIR_PIN 3         // Direction - WHITE
 #define STEP_PIN 4        // Step - ORANGE
-#define SW_TX 6           // SoftwareSerial receive pin - BROWN
-#define SW_RX 7           // SoftwareSerial transmit pin - YELLOW
+#define SW_TX 6           // SoftwareSerial transmit pin - BROWN
+#define SW_RX 7           // SoftwareSerial receive pin - YELLOW
 
 #define LED_PIN_GREEN 11  // indicator speed reached
 #define LED_PIN_RED 9     // indicator speed reached
@@ -28,7 +28,7 @@ float baseSteps = (400.0 * mcSteps * 2.95);  //0.715 * (330.0 / 40.0) / 2.0);  /
 int accel = 1000;                            // Speed increase/decrease amount
 
 float speed330 = baseSteps * 142.0;
-float speed450 = baseSteps * 192.3;
+float speed450 = baseSteps * 191.7;  // 142.0 * 1.35 (= 45 / 33.33)
 float stepperSpeed = speed330;
 
 int speedChangeDelay = 100;  // Delay between speed changes
@@ -61,6 +61,7 @@ void setup() {
 
   pinMode(LED_PIN_GREEN, OUTPUT);
   pinMode(LED_PIN_RED, OUTPUT);
+  pinMode(SPEED_SWITCH, INPUT_PULLUP);  // switch to GND: open = 33 RPM, closed = 45 RPM
 
   pinMode(EN_PIN, OUTPUT);    // Set pinmodes
   pinMode(STEP_PIN, OUTPUT);  // currently unused
@@ -91,7 +92,7 @@ void setup() {
 
 void loop() {
 
-  static int loops = 0;
+  //static int loops = 0;
 
   selectRpm();
   correctedSpeed = stepperSpeed + getSpeedCorrection();
@@ -191,9 +192,9 @@ float getSpeedCorrection() {
   int potVal;
 
   /**
-   * value to be added to the target speed as a fine-tuning
+   * fine-tuning as a fraction of the target speed (-0.05 ... +0.05)
    */
-  static float speedCorrection = 0;
+  static float correctionFactor = 0;
 
   potVal = analogRead(A5);  // Read potentiometer (0-1023)
   potVal = analogRead(A5);
@@ -206,22 +207,22 @@ float getSpeedCorrection() {
     accumulatedValues = 0;
 
     int diff = avgVal - oldPotVal;
-    oldPotVal = avgVal;
 
     if (abs(diff) > 3) {  // poti has some bias
+      oldPotVal = avgVal;
       Serial << "diff: " << diff << endl;
       if (avgVal <= 500)  // In lower half of range decrease speed
       {
-        speedCorrection = map(avgVal, 0, 500, -stepperSpeed * (contr olRange / 100.0), 0);
+        correctionFactor = (avgVal - 500) / 500.0 * (controlRange / 100.0);
       } else if (avgVal >= 520)  // In upper half of range increase speed
       {
-        speedCorrection = map(avgVal, 520, 1023, 0, stepperSpeed * (controlRange / 100.0));
+        correctionFactor = (avgVal - 520) / 503.0 * (controlRange / 100.0);
       } else  // Create a "dead zone" between increase and decrease of speed
       {       // if 500 < avgVal <520
-        speedCorrection = 0.0;
+        correctionFactor = 0.0;
       }
     }
   }
 
-  return speedCorrection;
+  return stepperSpeed * correctionFactor;
 }
